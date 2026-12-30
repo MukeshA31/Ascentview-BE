@@ -1,0 +1,67 @@
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ascentview-server
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - storage
+      - ascentview_net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: ascentview-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ascentview
+      POSTGRES_USER: ascentview
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    secrets:
+      - db_password
+    networks:
+      - storage
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ascentview"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: ascentview-redis
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+    networks:
+      - storage
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  storage:
+    internal: true
+  ascentview_net:
+    external: true
+
+volumes:
+  pgdata:
+    external: true
+  redisdata:
+    external: true
+
+secrets:
+  db_password:
+    file: ./secrets/db_password

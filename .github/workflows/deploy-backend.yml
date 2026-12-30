@@ -1,0 +1,36 @@
+name: Deploy AscentView Backend
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test -- src/modules/auth/auth-security.spec.ts src/modules/orderflow/footprint.spec.ts
+      - name: Deploy Backend to VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          command_timeout: 20m
+          script: |
+            cd /opt/ascentview/backend
+            git fetch origin main
+            git reset --hard origin/main
+            mkdir -p /opt/ascentview/backend/secrets
+            [ -f /opt/ascentview/backend/secrets/db_password ] || openssl rand -hex 24 > /opt/ascentview/backend/secrets/db_password
+            docker compose up -d --build server
