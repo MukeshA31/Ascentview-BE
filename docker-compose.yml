@@ -58,9 +58,7 @@ networks:
 
 volumes:
   pgdata:
-    external: true
   redisdata:
-    external: true
 
 secrets:
   db_password:
